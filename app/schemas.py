@@ -9,7 +9,10 @@ class CriterionResult(BaseModel):
 
 
 class HomeworkReview(BaseModel):
-    overall_score: float = Field(ge=0, le=100, description="Итоговая оценка, %")
+    overall_score: float = Field(
+        ge=0, le=100,
+        description="Итоговая оценка в процентах по шкале 0–100. 100 = идеальная работа, 0 = не выполнено."
+    )
     grade: Literal["отлично", "хорошо", "удовлетворительно", "неудовлетворительно"]
     summary: str = Field(description="Краткое заключение для преподавателя")
     strengths: list[str]

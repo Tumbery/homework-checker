@@ -31,3 +31,6 @@ desktop.ini
 .ipynb_checkpoints/
 
 *.log
+
+tests/results/
+*.csv

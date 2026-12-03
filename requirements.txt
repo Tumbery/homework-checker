@@ -3,3 +3,5 @@ uvicorn[standard]
 openai>=1.40
 pydantic>=2.7
 python-dotenv
+requests
+pandas
