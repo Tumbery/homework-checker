@@ -1,7 +1,13 @@
-import os, json
+import os
+import json
+import time
+from pathlib import Path
+
 from openai import OpenAI
 from dotenv import load_dotenv
+
 from .schemas import HomeworkReview
+from .prompts import SYSTEM_PROMPT, build_user_prompt
 
 load_dotenv()
 
@@ -9,51 +15,12 @@ client = OpenAI(
     base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
     api_key=os.getenv("LLM_API_KEY", "not-needed"),
 )
+
 MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
 
-SYSTEM_PROMPT = (
-    "Ты — цифровой сотрудник-ассистент преподавателя. Проверяешь домашние работы: "
-    "оцениваешь по критериям, находишь ошибки, даёшь конструктивную обратную связь. "
-    "Отвечай строго по заданной JSON-схеме, только по-русски. "
-    "Никакого текста вне JSON, никаких markdown-обёрток."
-    "Не бойся ставить неудовлетворительно, если работа не соответствует заданию. Это нормальная оценка."
-)
+AUDIT_LOG = Path(__file__).parent.parent / "audit.jsonl"
 
-FEW_SHOT_EXAMPLES = (
-    "Пример 1 — идеальная работа:\n"
-    "Задание: Решить уравнение 2x + 4 = 10\n"
-    "Работа студента: x = 3, так как 10 - 4 = 6, 6 / 2 = 3\n"
-    "Ответ:\n"
-    '{"overall_score": 100, "grade": "отлично", '
-    '"summary": "Решение полностью верное, ход рассуждений корректен.", '
-    '"strengths": ["верный ответ", "показан ход решения"], '
-    '"weaknesses": [], '
-    '"criteria": [{"criterion": "Правильность вычислений", "score": 10, "comment": "Все операции верны"}], '
-    '"estimated_effort_hours": 0.1, "plagiarism_risk": "low"}\n\n'
-
-    "Пример 2 — поверхностная работа:\n"
-    "Задание: Описать принципы ООП\n"
-    "Работа студента: ООП — это инкапсуляция, наследование, полиморфизм\n"
-    "Ответ:\n"
-    '{"overall_score": 40, "grade": "неудовлетворительно", '
-    '"summary": "Перечислены термины, но без объяснений и примеров.", '
-    '"strengths": ["названы три принципа"], '
-    '"weaknesses": ["нет определений", "нет примеров", "объём недостаточен"], '
-    '"criteria": [{"criterion": "Полнота ответа", "score": 4, "comment": "Только перечисление"}], '
-    '"estimated_effort_hours": 0.2, "plagiarism_risk": "low"}\n\n'
-    
-    "Пример 3 — работа не по заданию:\n"
-    "Задание: Объяснить разницу между процессом и потоком\n"
-    "Работа студента: Процесс — это программа в выполнении. Поток — это часть процесса. Они разные.\n"
-    "Ответ:\n"
-    '{"overall_score": 35, "grade": "неудовлетворительно", '
-    '"summary": "Дано определение без раскрытия различий. Отсутствуют примеры, нет упоминания ресурсов, переключения контекста.", '
-    '"strengths": ["верное базовое определение"], '
-    '"weaknesses": ["нет различий", "нет примеров", "нет терминологии ОС"], '
-    '"criteria": [{"criterion": "Полнота", "score": 3, "comment": "Только верхний уровень"}], '
-    '"estimated_effort_hours": 0.3, "plagiarism_risk": "low"}\n\n'
-)
 
 def _strictify(schema: dict) -> dict:
     if "properties" in schema:
@@ -66,19 +33,31 @@ def _strictify(schema: dict) -> dict:
     return schema
 
 
+def _audit(assignment: str, student_work: str, raw: str,
+           temperature: float, ok: bool, error: str | None = None):
+    """Журнал аудита: что пришло, что ответила модель, валидно ли."""
+    record = {
+        "ts": time.time(),
+        "model": MODEL,
+        "provider": PROVIDER,
+        "temperature": temperature,
+        "assignment": assignment[:200],
+        "student_work": student_work[:500],
+        "raw_response": raw,
+        "valid": ok,
+        "error": error,
+    }
+    with AUDIT_LOG.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
 def review_homework(assignment: str, student_work: str, temperature: float) -> HomeworkReview:
     schema = HomeworkReview.model_json_schema()
     for d in schema.get("$defs", {}).values():
         _strictify(d)
     schema = _strictify(schema)
 
-    user_content = (
-        FEW_SHOT_EXAMPLES +
-        f"Задание:\n{assignment}\n\n"
-        f"Работа студента:\n{student_work}\n\n"
-        f"Верни ответ СТРОГО в формате JSON по следующей схеме (без markdown, без пояснений):\n"
-        f"{json.dumps(schema, ensure_ascii=False, indent=2)}"
-    )
+    user_content = build_user_prompt(assignment, student_work, schema)
 
     kwargs = dict(
         model=MODEL,
@@ -98,13 +77,22 @@ def review_homework(assignment: str, student_work: str, temperature: float) -> H
         }
 
     resp = client.chat.completions.create(**kwargs)
-    raw = resp.choices[0].message.content
+    raw = (resp.choices[0].message.content or "").strip()
 
+    # снимаем markdown-обёртку ```json ... ```
     if raw.startswith("```"):
-        raw = raw.split("\n", 1)[1]
+        parts = raw.split("\n", 1)
+        raw = parts[1] if len(parts) > 1 else ""
         if raw.endswith("```"):
             raw = raw[:-3]
         raw = raw.strip()
 
-    data = json.loads(raw)
-    return HomeworkReview.model_validate(data)
+    try:
+        data = json.loads(raw)
+        review = HomeworkReview.model_validate(data)
+    except Exception as e:
+        _audit(assignment, student_work, raw, temperature, ok=False, error=str(e))
+        raise
+
+    _audit(assignment, student_work, raw, temperature, ok=True)
+    return review
