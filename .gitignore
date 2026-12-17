@@ -34,3 +34,13 @@ desktop.ini
 
 tests/results/
 *.csv
+
+audit.jsonl
+
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+.ipynb_checkpoints/

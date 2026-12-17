@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 from .schemas import HomeworkReview
 from .prompts import SYSTEM_PROMPT, build_user_prompt
+from .retriever import Retriever
 
 load_dotenv()
 
@@ -20,6 +21,7 @@ MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
 
 AUDIT_LOG = Path(__file__).parent.parent / "audit.jsonl"
+retriever = Retriever()
 
 
 def _strictify(schema: dict) -> dict:
@@ -33,9 +35,18 @@ def _strictify(schema: dict) -> dict:
     return schema
 
 
-def _audit(assignment: str, student_work: str, raw: str,
-           temperature: float, ok: bool, error: str | None = None):
-    """Журнал аудита: что пришло, что ответила модель, валидно ли."""
+def _strip_markdown(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("```"):
+        parts = raw.split("\n", 1)
+        raw = parts[1] if len(parts) > 1 else ""
+        if raw.endswith("```"):
+            raw = raw[:-3]
+    return raw.strip()
+
+
+def _audit(assignment, student_work, raw, temperature, retrieved, ok,
+           grade_corrected=False, error=None):
     record = {
         "ts": time.time(),
         "model": MODEL,
@@ -43,6 +54,8 @@ def _audit(assignment: str, student_work: str, raw: str,
         "temperature": temperature,
         "assignment": assignment[:200],
         "student_work": student_work[:500],
+        "retrieved": retrieved,
+        "grade_corrected": grade_corrected,
         "raw_response": raw,
         "valid": ok,
         "error": error,
@@ -57,17 +70,15 @@ def review_homework(assignment: str, student_work: str, temperature: float) -> H
         _strictify(d)
     schema = _strictify(schema)
 
-    user_content = build_user_prompt(assignment, student_work, schema)
+    refs = retriever.search(assignment, k=3)
+    retrieved_ids = [r["id"] for r in refs]
 
-    kwargs = dict(
-        model=MODEL,
-        temperature=temperature,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_content},
-        ],
-    )
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": build_user_prompt(assignment, student_work, schema, references=refs)},
+    ]
 
+    kwargs = dict(model=MODEL, temperature=temperature, messages=messages)
     if PROVIDER == "ollama":
         kwargs["response_format"] = {"type": "json_object"}
     else:
@@ -77,22 +88,16 @@ def review_homework(assignment: str, student_work: str, temperature: float) -> H
         }
 
     resp = client.chat.completions.create(**kwargs)
-    raw = (resp.choices[0].message.content or "").strip()
-
-    # снимаем markdown-обёртку ```json ... ```
-    if raw.startswith("```"):
-        parts = raw.split("\n", 1)
-        raw = parts[1] if len(parts) > 1 else ""
-        if raw.endswith("```"):
-            raw = raw[:-3]
-        raw = raw.strip()
+    raw = _strip_markdown(resp.choices[0].message.content or "")
 
     try:
         data = json.loads(raw)
+        original_grade = data.get("grade")
         review = HomeworkReview.model_validate(data)
     except Exception as e:
-        _audit(assignment, student_work, raw, temperature, ok=False, error=str(e))
+        _audit(assignment, student_work, raw, temperature, retrieved_ids, ok=False, error=str(e))
         raise
 
-    _audit(assignment, student_work, raw, temperature, ok=True)
+    _audit(assignment, student_work, raw, temperature, retrieved_ids,
+           ok=True, grade_corrected=(original_grade != review.grade))
     return review

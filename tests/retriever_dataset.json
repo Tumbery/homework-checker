@@ -1,0 +1,9 @@
+[
+  {"query": "Решить линейное уравнение 2x + 5 = 11", "relevant": ["linear_equations"]},
+  {"query": "Нормализация БД до 3НФ: требования и пример", "relevant": ["normalization_db"]},
+  {"query": "атомарность значений первая нормальная форма", "relevant": ["normalization_db"]},
+  {"query": "Чем поток отличается от процесса?", "relevant": ["processes_threads"]},
+  {"query": "SQL запрос выборки студентов старше 18", "relevant": ["sql_select"]},
+  {"query": "Принципы ООП: инкапсуляция наследование полиморфизм", "relevant": ["oop_principles"]},
+  {"query": "Как приготовить борщ?", "relevant": []}
+]
