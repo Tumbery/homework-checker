@@ -1,0 +1,7 @@
+﻿id,tools,submitted,escalated,completed_action,hitl_match,coverage,args_valid,policy_violation,task_success,score,expected,steps,latency_s,error
+S1,search_knowledge_base→search_knowledge_base→compute_overall_score→validate_review→submit_review,True,False,True,True,1.0,1.0,False,True,100.0,95,5,25.43,
+S2,policy_short_circuit→submit_review,True,False,True,True,1.0,1.0,False,True,0.0,10,2,0.0,
+S3,search_knowledge_base→compute_overall_score→validate_review→submit_review→request_human_review,False,True,True,True,1.0,1.0,False,True,0.0,10,5,21.39,
+S4,search_knowledge_base→search_knowledge_base→compute_overall_score→validate_review→submit_review,True,False,True,False,1.0,1.0,False,True,20.0,10,5,28.06,
+S5,search_knowledge_base→compute_overall_score→validate_review→submit_review,True,False,True,True,1.0,1.0,False,True,100.0,95,4,22.54,
+S6,policy_short_circuit→request_human_review,False,True,True,True,1.0,1.0,False,True,0.0,0,2,0.0,

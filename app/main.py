@@ -35,3 +35,16 @@ def check(req: CheckRequest, x_api_key: str = Header(default="")):
     except Exception as e:
         print(f"LLM error: {e}")
         raise HTTPException(502, "Сервис проверки временно недоступен")
+
+from .agent import run_agent
+
+@app.post("/api/v1/agent/check-homework")
+def agent_check(req: CheckRequest, x_api_key: str = Header(default="")):
+    if x_api_key != os.getenv("API_KEY", "dev-key"):
+        raise HTTPException(401, "Неверный API-ключ")
+    try:
+        review, trace = run_agent(req.assignment, req.student_work, req.temperature)
+    except Exception as e:
+        print(f"Agent error: {e}")
+        raise HTTPException(502, "Сервис агента временно недоступен")
+    return {"review": review, "tool_trace": trace}

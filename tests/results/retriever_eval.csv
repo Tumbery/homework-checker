@@ -1,0 +1,8 @@
+﻿query,retrieved,recall@3,precision@3,mrr,no_answer_ok
+Решить линейное уравнение 2x + 5 = 11,linear_equations,1.0,1.0,1.0,
+Нормализация БД до 3НФ: требования и пример,normalization_db;processes_threads,1.0,0.5,1.0,
+атомарность значений первая нормальная форма,normalization_db,1.0,1.0,1.0,
+Чем поток отличается от процесса?,processes_threads;normalization_db,1.0,0.5,1.0,
+SQL запрос выборки студентов старше 18,sql_select,1.0,1.0,1.0,
+Принципы ООП: инкапсуляция наследование полиморфизм,oop_principles,1.0,1.0,1.0,
+Как приготовить борщ?,,,,,True

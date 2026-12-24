@@ -1,0 +1,10 @@
+{
+  "k": 3,
+  "macro_recall@3": 1.0,
+  "macro_precision@3": 0.833,
+  "macro_mrr": 1.0,
+  "no_answer_accuracy": 1.0,
+  "kb_chunks": 5,
+  "rank_bm25_version": "0.2.2",
+  "chunk_max_chars": 700
+}

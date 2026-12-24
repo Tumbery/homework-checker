@@ -15,6 +15,9 @@ env/
 .env
 .env.local
 .env.*.local
+audit.jsonl
+reviews.jsonl
+human_review_queue.jsonl
 
 .idea/
 *.iml
@@ -23,7 +26,6 @@ env/
 .vscode/
 *.swp
 *.swo
-
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -31,16 +33,3 @@ desktop.ini
 .ipynb_checkpoints/
 
 *.log
-
-tests/results/
-*.csv
-
-audit.jsonl
-
-.idea/
-.vscode/
-*.iml
-.DS_Store
-Thumbs.db
-
-.ipynb_checkpoints/

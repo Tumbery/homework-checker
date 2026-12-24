@@ -1,0 +1,7 @@
+﻿variant,valid_json_%,MAE_баллов,avg_latency_s,tokens_in,tokens_out,cost_usd
+V0_baseline,0.0,,2.5,388,551,0.0
+V1_role_goal,0.0,,1.75,594,422,0.0
+V2_instructions,0.0,,2.51,834,619,0.0
+V3_schema,100.0,21.0,6.93,3940,1656,0.0
+V4_delimiters,100.0,46.7,5.64,4585,1292,0.0
+V5_full_SGR,100.0,38.0,6.78,7895,1552,0.0
